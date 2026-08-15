@@ -2817,7 +2817,7 @@ function initStage3() {
     },
     { triggerX: 6600, spawned:false, cleared:false, isBoss:true,
       enemies:[
-        { type:'storm_dragon', x:6900, hp:4800, maxHp:4800, atk:184, w:340, h:240, speed:0, flying:true }
+        { type:'storm_dragon', x:6900, hp:4000, maxHp:4000, atk:184, w:340, h:240, speed:0, flying:true }
       ]
     }
   ];
@@ -3119,6 +3119,9 @@ function stageAttack() {
         if (zgPt.hp <= 0 && !zgPt.broken) {
           zgPt.broken = true;
           stage1State.damageTexts.push({ x: e.x + e.w/2, y: e.y - e.h - 20, vy: -2.5, life: 60, text: zgPt.name + ' 被击破了！', color: '#ffd966', size: 16, weight: 'bold' });
+          // v70: 四个部位全部击破 → 判定 BOSS 死亡（零件血量总和=BOSS血量，全破即死）
+          var allBroken = (e.parts || []).every(function(pt){ return pt.broken; });
+          if (allBroken) { e.hp = 0; }
         }
         if (e.hp <= 0) { grantKillReward(e); checkWaveClear(); }
       }
@@ -3254,12 +3257,24 @@ function getCurrentBarrierX() {
     if (!w.cleared) {
       const base = w.triggerX + 100;
       if (w.isBoss && w.enemies && w.enemies[0]) {
-        return Math.max(base, w.enemies[0].x + w.enemies[0].w + 60);
+        // v70: BOSS 居中时，右界限 = BOSS 中心 + 半个屏幕宽（即屏幕右边缘）
+        return w.enemies[0].x + w.enemies[0].w / 2 + 480;
       }
       return base;
     }
   }
   return stage1State.stageWidth;
+}
+
+// v70: 左界限（第3关 BOSS 居中时 = BOSS 中心 - 半个屏幕宽，即屏幕左边缘；其余关卡为 0）
+function getCurrentBarrierLeftX() {
+  for (let i = 0; i < stage1State.waves.length; i++) {
+    const w = stage1State.waves[i];
+    if (!w.cleared && w.isBoss && w.enemies && w.enemies[0]) {
+      return w.enemies[0].x + w.enemies[0].w / 2 - 480;
+    }
+  }
+  return 0;
 }
 
 // v68: 圆角矩形路径助手（用于 HUD 面板等）
@@ -3442,11 +3457,15 @@ function updateStage(dt) {
 
   // 界限检查（当前波未清除时不能越过界限）
   const barrierX = getCurrentBarrierX();
+  const barrierLeftX = getCurrentBarrierLeftX();
   if (p.vx > 0 && p.x + p.width + p.vx > barrierX) {
     p.vx = 0;
   }
+  if (p.vx < 0 && p.x + p.vx < barrierLeftX) {
+    p.vx = 0;
+  }
   p.x += p.vx * dt;
-  p.x = Math.max(0, Math.min(stage1State.stageWidth - p.width, p.x));
+  p.x = Math.max(barrierLeftX, Math.min(barrierX - p.width, p.x));
 
   // 重力（v53: 突刺期间跳过重力，空中突刺平行地面不下落）
   if (p.thrustTimer <= 0) {
@@ -3560,6 +3579,7 @@ function updateStage(dt) {
     const speed = p.thrustDist / 18;  // 每帧移动距离（duration=18）
     // v50: 突刺也要遵守边界（barrierX 和 stageWidth）
     const thrustBarrierX = getCurrentBarrierX();
+    const thrustBarrierLeftX = getCurrentBarrierLeftX();
     let plannedDx = p.thrustDir * speed * dt;
     if (p.thrustDir > 0) {
       // 向右突刺：不能越过 barrierX
@@ -3572,8 +3592,8 @@ function updateStage(dt) {
         plannedDx = maxRight;
       }
     } else {
-      // 向左突刺：不能越过 0
-      const maxLeft = -p.x;
+      // 向左突刺：不能越过左界限
+      const maxLeft = thrustBarrierLeftX - p.x;
       if (plannedDx < maxLeft) {
         plannedDx = maxLeft;
       }
@@ -3607,6 +3627,8 @@ function updateStage(dt) {
           if (p.thrustHitSet) p.thrustHitSet.add(thPt);
           stage1State.damageTexts.push({ x: e.x + thPt.ox + thPt.ow/2, y: e.y - e.h + thPt.oy, vy: -2, life: 36, text: '-' + p.thrustDamage, color: '#ffd966' });
           if (thPt.hp <= 0 && !thPt.broken) { thPt.broken = true; stage1State.damageTexts.push({ x: e.x+e.w/2, y: e.y-e.h-20, vy:-2.5, life:60, text: thPt.name+' 被击破了！', color:'#ffd966', size:16, weight:'bold' }); }
+          // v70: 全部部位击破 → 判定 BOSS 死亡
+          if ((e.parts || []).every(function(pt){ return pt.broken; })) { e.hp = 0; }
           if (e.hp <= 0) { grantKillReward(e); checkWaveClear(); }
         }
         return;
@@ -4306,10 +4328,10 @@ if (e.type === 'bat_king') {
         e.baseX = e.x;
         e.y = stage1State.groundY;   // 站立不动
       }
-      // 阶段 = 已击破部位数
+      // 阶段 = 已击破部位数（v70: 4 部位映射到 3 阶段：0=初始,1-2=暴走,3-4=狂暴）
       var eBrk = 0;
       (e.parts || []).forEach(function(pt){ if (pt.broken) eBrk++; });
-      e.phase = eBrk;
+      e.phase = eBrk >= 3 ? 2 : (eBrk >= 1 ? 1 : 0);
       var atkMult = e.phase === 2 ? 1.4 : (e.phase === 1 ? 1.2 : 1);
       var effAtk = Math.floor(e.atk * atkMult);
       if (!e.bossState) e.bossState = 'idle';
@@ -4328,26 +4350,32 @@ if (e.type === 'bat_king') {
         if (e.stormCooldown <= 0) {
           e.bossState = 'storm_windup'; e.bossTimer = 40; e.bossHasHit = false; e.stormTargetX = p.x;
         } else if (e.attackCooldown <= 0 && dKDst <= 200) {
-          if (Math.random() < 0.5) { e.bossState = 'arm_windup'; e.bossTimer = 20; e.bossHasHit = false; }
+          // v70: 删除挥臂，改为雷刺地袭（玩家脚下地刺拔起）与雷暴吐息交替
+          if (Math.random() < 0.5) { e.bossState = 'spike_windup'; e.bossTimer = 24; e.bossHasHit = false; e.spikeTargetX = p.x; }
           else { e.bossState = 'breath_windup'; e.bossTimer = 24; e.bossHasHit = false; }
         }
-      } else if (e.bossState === 'arm_windup') {
+      } else if (e.bossState === 'spike_windup') {
         e.bossTimer -= dt;
-        if (e.bossTimer <= 0) { e.bossState = 'arm_slam'; e.bossTimer = 14; e.bossHasHit = false; }
-      } else if (e.bossState === 'arm_slam') {
+        if (e.bossTimer <= 0) { e.bossState = 'spike_attack'; e.bossTimer = 16; e.bossHasHit = false; }
+      } else if (e.bossState === 'spike_attack') {
         e.bossTimer -= dt;
         if (!e.bossHasHit) {
-          var aDx = p.x - e.x; var aDst = Math.abs(aDx);
-          var aDy = Math.abs((p.y - p.height/2) - (e.y - e.h*0.5));
-          if (aDst < 150 && aDy < 120 && p.invincible <= 0 && p.ethereal <= 0) {
-            var aDmg = Math.max(1, Math.floor(effAtk * 0.9) - p.def);
-            var aDir = Math.sign(aDx || 1);
-            p.hp -= aDmg; p.invincible = 30; p.x += aDir * 14; p.hitDir = aDir; p.hitStun = 20;
-            p.hitCombo++; p.hitComboTimer = 180;
-            if (p.hitCombo >= 8) { p.ethereal = 60; p.hitCombo = 0; p.hitComboTimer = 0; }
-            e.bossHasHit = true;
-            stage1State.damageTexts.push({ x: p.x + p.width/2, y: p.y - 60, vy: -1.5, life: 28, text: '-' + aDmg, color: '#ffd0a0', size: 16, weight: 'bold' });
-            if (p.hp <= 0) { p.hp = 0; stage1State.finished = true; stage1State.result = 'lose'; }
+          e.bossHasHit = true;
+          // 雷刺地袭：玩家脚下 3 根雷刺拔地而起（以预警目标点为中心）
+          var barL = getCurrentBarrierLeftX(), barR = getCurrentBarrierX();
+          var spXs = [e.spikeTargetX - 70, e.spikeTargetX, e.spikeTargetX + 70];
+          for (var si = 0; si < spXs.length; si++) {
+            var spX = Math.max(barL + 20, Math.min(barR - 20, spXs[si]));
+            var spDx = Math.abs((p.x + p.width / 2) - spX);
+            if (spDx < 45 && p.invincible <= 0 && p.ethereal <= 0) {
+              var spDmg = Math.max(1, Math.floor(effAtk * 0.8) - p.def);
+              var spDir = Math.sign((p.x + p.width / 2) - spX || 1);
+              p.hp -= spDmg; p.invincible = 30; p.x += spDir * 12; p.hitDir = spDir; p.hitStun = 20;
+              p.hitCombo++; p.hitComboTimer = 180;
+              if (p.hitCombo >= 8) { p.ethereal = 60; p.hitCombo = 0; p.hitComboTimer = 0; }
+              stage1State.damageTexts.push({ x: p.x + p.width/2, y: p.y - 60, vy: -1.5, life: 28, text: '-' + spDmg, color: '#ffd0a0', size: 16, weight: 'bold' });
+              if (p.hp <= 0) { p.hp = 0; stage1State.finished = true; stage1State.result = 'lose'; }
+            }
           }
         }
         if (e.bossTimer <= 0) { e.bossState = 'idle'; e.attackCooldown = cdBase + Math.random() * cdRnd; }
@@ -6864,11 +6892,11 @@ function renderStage() {
       var bodyTop = by + e.h * 0.18;
       // v68: 风暴龙王前摇 — 身体散发对应攻击色的蓄力电光 + 头顶醒目警示
       //       详细蓄力进度条/名称/倒计时统一绘制在屏幕顶部 HUD（见 renderStage 末尾，避开血条）
-      if (e.bossState === 'storm_windup' || e.bossState === 'arm_windup' || e.bossState === 'breath_windup') {
-        var wTotal = e.bossState === 'storm_windup' ? 40 : (e.bossState === 'arm_windup' ? 20 : 24);
+      if (e.bossState === 'storm_windup' || e.bossState === 'spike_windup' || e.bossState === 'breath_windup') {
+        var wTotal = e.bossState === 'storm_windup' ? 40 : 24;
         var wRatio = Math.max(0, Math.min(1, 1 - e.bossTimer / wTotal));
         var wPulse = 0.5 + Math.sin(Date.now() / 70) * 0.5;
-        var wCol = e.bossState === 'storm_windup' ? '140,217,255' : (e.bossState === 'arm_windup' ? '255,180,90' : '201,166,255');
+        var wCol = e.bossState === 'storm_windup' ? '140,217,255' : (e.bossState === 'spike_windup' ? '170,255,120' : '201,166,255');
         // 身体外围蓄力光晕（朝 BOSS 中心收紧）
         var haloR = Math.max(30, e.w * 0.62 * (1 - wRatio * 0.35));
         var hg = ctx.createRadialGradient(x + e.w/2, by + e.h*0.4, 10, x + e.w/2, by + e.h*0.4, haloR);
@@ -7038,13 +7066,7 @@ function renderStage() {
           ctx.closePath(); ctx.fill();
         }
       }
-      // 阶段提示
-      var phNm = zgPh===2 ? '狂暴' : (zgPh===1 ? '暴走' : '初始');
-      ctx.fillStyle = zgPh===2 ? '#ff5555' : (zgPh===1 ? '#ffaa55' : '#8ae6ff');
-      ctx.font = 'bold 13px Microsoft YaHei';
-      ctx.textAlign = 'center';
-      ctx.fillText(phNm, x + e.w/2, by - 6);
-      ctx.textAlign = 'left';
+      // v70: 移除阶段漂浮文字——阶段状态以 BOSS 顶部 HUD 的 UI 徽章展示
       // v68: 落雷预警 — 目标落点大范围警示圈（预兆阶段清晰可见，玩家可提前躲避）
       if (e.bossState === 'storm_windup' || e.bossState === 'storm_attack') {
         var slPulse = 0.5 + Math.sin(Date.now()/60)*0.5;
@@ -7092,71 +7114,71 @@ function renderStage() {
           ctx.beginPath(); ctx.arc(tgtX3, tgtY3, 20 + (1-hun)*70, 0, Math.PI*2); ctx.stroke();
         }
       }
-      // v69: 手臂横扫特效（精致美化）——蓄力时能量刃凝聚，横扫时带方向能量刃、拖尾、切削火花与落地冲击波
-      if (e.bossState === 'arm_windup' || e.bossState === 'arm_slam') {
-        var armCX = x + e.w*0.5, armCY = by + e.h*0.42;
-        // 朝向玩家决定挥臂方向（1=向右, -1=向左）
-        var plCx = stage1State.player ? stage1State.player.x + stage1State.player.width/2 : armCX;
-        var swDir = plCx >= armCX ? 1 : -1;
-        var baseA = swDir === 1 ? -0.3 : Math.PI + 0.3;   // 能量刃基准方向
-        var swPulse = 0.5 + Math.sin(Date.now()/35)*0.5;
-        var swHi = zgPh===2 ? '255,90,60' : '255,190,100';   // 外层深色
-        var swLo = zgPh===2 ? '255,220,150' : '255,250,200'; // 内层亮色
-        if (e.bossState === 'arm_windup') {
-          // —— 蓄力：能量刃在手臂前方凝聚，张角与亮度随蓄力增长 ——
-          var wCh = Math.max(0, Math.min(1, 1 - e.bossTimer/20));
-          var bladeR = e.w*(0.42 + wCh*0.22);
-          var halfA = 0.30 + wCh*0.55;
-          var bg3 = ctx.createLinearGradient(armCX, armCY, armCX + Math.cos(baseA)*bladeR, armCY + Math.sin(baseA)*bladeR);
-          bg3.addColorStop(0,'rgba('+swHi+',0)');
-          bg3.addColorStop(0.6,'rgba('+swHi+','+(0.3+wCh*0.45)+')');
-          bg3.addColorStop(1,'rgba('+swLo+','+(0.75+wCh*0.25)+')');
-          ctx.strokeStyle = bg3; ctx.lineWidth = 5 + wCh*7;
-          ctx.beginPath(); ctx.arc(armCX, armCY, bladeR, baseA-halfA, baseA+halfA); ctx.stroke();
-          ctx.strokeStyle = 'rgba(255,255,255,'+(0.35+wCh*0.55)+')'; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.arc(armCX, armCY, bladeR, baseA-halfA, baseA+halfA); ctx.stroke();
-          // 蓄力电荷
-          for (var cI=0;cI<4;cI++){
-            var cA = baseA + (Math.random()-0.5)*halfA;
-            var cR = bladeR + 4 + Math.random()*12;
-            ctx.strokeStyle = 'rgba('+swHi+','+(0.4+wCh*0.5)+')'; ctx.lineWidth=1.5;
-            ctx.beginPath(); ctx.moveTo(armCX+Math.cos(cA)*bladeR, armCY+Math.sin(cA)*bladeR);
-            ctx.lineTo(armCX+Math.cos(cA)*cR + (Math.random()-0.5)*10, armCY+Math.sin(cA)*cR + (Math.random()-0.5)*10); ctx.stroke();
+      // v70: 雷刺地袭特效——蓄力时地面亮起警示纹，释放时地刺拔起（电光绿）
+      if (e.bossState === 'spike_windup' || e.bossState === 'spike_attack') {
+        var spGroundY = stage1State.groundY;
+        var spCenter = e.spikeTargetX !== undefined ? e.spikeTargetX - camX : x + e.w/2;
+        var spXs = [spCenter - 70, spCenter, spCenter + 70];
+        var spPulse = 0.5 + Math.sin(Date.now()/55)*0.5;
+        if (e.bossState === 'spike_windup') {
+          // 蓄力：地面警示纹（电动绿，随蓄力增强、扩大）
+          var sRatio = Math.max(0, Math.min(1, 1 - e.bossTimer/24));
+          for (var wi = 0; wi < spXs.length; wi++) {
+            var spWx = spXs[wi];
+            var wMarkR = 14 + sRatio*10;
+            // 底部聚光
+            var wg = ctx.createRadialGradient(spWx, spGroundY, 2, spWx, spGroundY, wMarkR);
+            wg.addColorStop(0, 'rgba(170,255,120,'+(0.25+sRatio*0.3)+')');
+            wg.addColorStop(1, 'rgba(120,255,60,0)');
+            ctx.fillStyle = wg;
+            ctx.beginPath(); ctx.arc(spWx, spGroundY, wMarkR, 0, Math.PI*2); ctx.fill();
+            // 外圈 + 内圈
+            ctx.strokeStyle = 'rgba(170,255,120,'+(0.5+spPulse*0.4+sRatio*0.2)+')'; ctx.lineWidth=2.5;
+            ctx.beginPath(); ctx.arc(spWx, spGroundY, wMarkR, 0, Math.PI*2); ctx.stroke();
+            ctx.strokeStyle = 'rgba(230,255,190,'+(0.4+spPulse*0.3)+')'; ctx.lineWidth=1;
+            ctx.beginPath(); ctx.arc(spWx, spGroundY, wMarkR*0.55, 0, Math.PI*2); ctx.stroke();
+            // 尖刺预兆小三角
+            var spTri = 6 + sRatio*8;
+            ctx.fillStyle = 'rgba(200,255,140,'+(0.5+sRatio*0.4)+')';
+            ctx.beginPath(); ctx.moveTo(spWx, spGroundY); ctx.lineTo(spWx-spTri, spGroundY-spTri*1.6); ctx.lineTo(spWx+spTri, spGroundY-spTri*1.6); ctx.closePath(); ctx.fill();
           }
         } else {
-          // —— 横扫：能量刃快速挥过 + 拖尾 + 切削火花 + 落地冲击波 ——
-          var swProg = Math.max(0, Math.min(1, 1 - e.bossTimer/14)); // 0→1
-          var tipA = baseA + swProg * 1.7 * swDir;
-          var sweepR = e.w*0.62;
-          var halfSpan = 0.32;
-          // 外层拖尾光
-          ctx.strokeStyle = 'rgba('+swHi+','+(0.25+swPulse*0.2)+')'; ctx.lineWidth = 14;
-          ctx.beginPath(); ctx.arc(armCX, armCY, sweepR, tipA - 0.6, tipA - halfSpan); ctx.stroke();
-          // 主能量刃（随进度移动到玩家方向）
-          var bg4 = ctx.createLinearGradient(armCX, armCY, armCX + Math.cos(tipA)*sweepR, armCY + Math.sin(tipA)*sweepR);
-          bg4.addColorStop(0,'rgba('+swHi+',0)');
-          bg4.addColorStop(0.5,'rgba('+swHi+','+(0.55+swPulse*0.3)+')');
-          bg4.addColorStop(1,'rgba('+swLo+',0.95)');
-          ctx.strokeStyle = bg4; ctx.lineWidth = 9;
-          ctx.beginPath(); ctx.arc(armCX, armCY, sweepR, tipA-halfSpan, tipA+halfSpan); ctx.stroke();
-          // 内层亮刃
-          ctx.strokeStyle = 'rgba(255,255,255,'+(0.5+swPulse*0.4)+')'; ctx.lineWidth = 2.5;
-          ctx.beginPath(); ctx.arc(armCX, armCY, sweepR, tipA-halfSpan, tipA+halfSpan); ctx.stroke();
-          // 切削火花
-          for (var spI=0; spI<6; spI++) {
-            var spA = tipA + (Math.random()-0.5)*0.9;
-            var spR = sweepR + Math.random()*24;
-            ctx.strokeStyle = 'rgba('+swLo+','+(0.5+Math.random()*0.5)+')'; ctx.lineWidth=2;
-            ctx.beginPath(); ctx.moveTo(armCX+Math.cos(spA)*sweepR, armCY+Math.sin(spA)*sweepR);
-            ctx.lineTo(armCX+Math.cos(spA)*spR, armCY+Math.sin(spA)*spR); ctx.stroke();
-          }
-          // 落地冲击波（扫到低处时）
-          if (swProg > 0.55) {
-            var shV = Math.max(0, (swProg-0.55)/0.45);
-            ctx.strokeStyle = 'rgba('+swHi+','+(0.5*shV)+')'; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.arc(armCX, by + e.h*0.5, 20 + shV*70, 0, Math.PI*2); ctx.stroke();
-            ctx.fillStyle = 'rgba('+swLo+','+(0.12*shV)+')';
-            ctx.beginPath(); ctx.arc(armCX, by + e.h*0.5, 20 + shV*70, 0, Math.PI*2); ctx.fill();
+          // 释放：雷刺拔地而起（锯齿电光柱 + 锋刃 + 电花）
+          var sProg = Math.max(0, Math.min(1, 1 - e.bossTimer/16));
+          var riseH = Math.min(1, sProg*2.2);      // 前段快速拔起
+          var spikeH = 70 + riseH*70;
+          for (var si2 = 0; si2 < spXs.length; si2++) {
+            var spEx = spXs[si2];
+            // 底部光晕
+            var eg = ctx.createRadialGradient(spEx, spGroundY, 2, spEx, spGroundY, 30);
+            eg.addColorStop(0, 'rgba(170,255,120,'+(0.5*riseH)+')');
+            eg.addColorStop(1, 'rgba(120,255,60,0)');
+            ctx.fillStyle = eg;
+            ctx.beginPath(); ctx.arc(spEx, spGroundY, 30, 0, Math.PI*2); ctx.fill();
+            // 锯齿电光柱
+            ctx.strokeStyle = 'rgba(170,255,120,'+(0.75*riseH)+')'; ctx.lineWidth=4;
+            ctx.beginPath(); ctx.moveTo(spEx, spGroundY);
+            var spSegs = 5;
+            for (var sg=1; sg<=spSegs; sg++){
+              var sgy = spGroundY - spikeH*(sg/spSegs);
+              ctx.lineTo(spEx + (Math.sin(sg*3)*6), sgy);
+            }
+            ctx.stroke();
+            // 内层亮芯
+            ctx.strokeStyle = 'rgba(235,255,200,'+(0.9*riseH)+')'; ctx.lineWidth=1.5;
+            ctx.beginPath(); ctx.moveTo(spEx, spGroundY);
+            ctx.lineTo(spEx + Math.sin(1)*6, spGroundY - spikeH);
+            ctx.stroke();
+            // 尖顶闪光 + 电花
+            if (riseH > 0.3) {
+              ctx.fillStyle = 'rgba(240,255,210,'+(0.8*riseH)+')';
+              ctx.beginPath(); ctx.arc(spEx + Math.sin(5)*6, spGroundY - spikeH, 3.5, 0, Math.PI*2); ctx.fill();
+              for (var sps=0; sps<3; sps++){
+                ctx.strokeStyle = 'rgba(200,255,140,'+(0.4*riseH)+')'; ctx.lineWidth=1;
+                ctx.beginPath(); ctx.moveTo(spEx + Math.sin(5)*6, spGroundY - spikeH);
+                ctx.lineTo(spEx + Math.sin(5)*6 + (Math.random()-0.5)*16, spGroundY - spikeH - 6 - Math.random()*10); ctx.stroke();
+              }
+            }
           }
         }
       }
@@ -7267,17 +7289,26 @@ function renderStage() {
     ctx.textAlign = 'right';
     ctx.fillStyle = '#ffffff';
     ctx.fillText(Math.ceil(bossEnemy.hp) + ' / ' + bossEnemy.maxHp, barX + barW, barY - 8);
-    // v65: 祖巫部位条 + 阶段
+    // v65: 祖巫部位条 + 阶段（v70: 阶段改为 UI 徽章展示，不再用漂浮文字）
     if (bossEnemy.type === 'storm_dragon' && bossEnemy.parts) {
       var zgPhase = bossEnemy.phase || 0;
       var zgPhaseName = zgPhase === 2 ? '狂暴' : (zgPhase === 1 ? '暴走' : '初始');
-      ctx.fillStyle = zgPhase === 2 ? '#ff5555' : (zgPhase === 1 ? '#ffaa55' : '#8ae6ff');
-      ctx.font = 'bold 12px Microsoft YaHei';
+      var zgPhaseCol = zgPhase === 2 ? '#ff5555' : (zgPhase === 1 ? '#ffaa55' : '#8ae6ff');
+      var zgPhaseIcon = zgPhase === 2 ? '☇' : (zgPhase === 1 ? '⚡' : '◈');
+      // 阶段 UI 徽章（圆角底 + 彩色描边 + 图标 + 名称）
+      var zBadgeW = 72, zBadgeH = 16, zBadgeX = barX, zBadgeY = barY + barH + 6;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      stageRoundRect(ctx, zBadgeX, zBadgeY, zBadgeW, zBadgeH, 8); ctx.fill();
+      ctx.strokeStyle = zgPhaseCol; ctx.lineWidth = 1.5;
+      stageRoundRect(ctx, zBadgeX, zBadgeY, zBadgeW, zBadgeH, 8); ctx.stroke();
+      ctx.fillStyle = zgPhaseCol;
+      ctx.font = 'bold 11px Microsoft YaHei';
+      ctx.textAlign = 'center';
+      ctx.fillText(zgPhaseIcon + ' ' + zgPhaseName, zBadgeX + zBadgeW / 2, zBadgeY + 12);
       ctx.textAlign = 'left';
-      ctx.fillText('阶段：' + zgPhaseName, barX, barY + barH + 22);
       for (var pi = 0; pi < bossEnemy.parts.length; pi++) {
         var pt = bossEnemy.parts[pi];
-        var pbX = barX + 70 + pi * 62;
+        var pbX = barX + 84 + pi * 62;
         var pbY = barY + barH + 8;
         ctx.fillStyle = pt.broken ? 'rgba(80,80,80,0.9)' : 'rgba(120,40,40,0.9)';
         ctx.fillRect(pbX, pbY, 58, 12);
