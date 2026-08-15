@@ -1,0 +1,58 @@
+{
+  "name": "bu-maoxian-de-dao",
+  "version": "1.4.5",
+  "description": "不冒险的岛 - 冒险岛风格小游戏",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win",
+    "dist:portable": "electron-builder --win portable"
+  },
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.bumaoxiandao.game",
+    "productName": "不冒险的岛",
+    "directories": {
+      "output": "D:\\\\project\\\\v1.4.5"
+    },
+    "files": [
+      "main.js",
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "不冒险的岛-${version}-${arch}.${ext}",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "不冒险的岛"
+    },
+    "portable": {
+      "artifactName": "不冒险的岛-便携版-${version}.exe"
+    },
+    "electronDist": "D:/project/不冒险的岛/node_modules/electron/dist"
+  }
+}

@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>不冒险的岛</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- ============ 开始界面 ============ -->
+    <section id="screen-menu" class="screen active">
+      <div class="sky-bg"></div>
+      <div class="clouds">
+        <div class="cloud cloud-1"></div>
+        <div class="cloud cloud-2"></div>
+        <div class="cloud cloud-3"></div>
+      </div>
+      <div class="island">
+        <div class="tree">🌴</div>
+        <div class="tree tree-2">🌳</div>
+      </div>
+      <div class="menu-content">
+        <h1 class="game-title">
+          <span class="title-main">不冒险的岛</span>
+          <span class="title-sub">No-Adventure Island</span>
+        </h1>
+        <div class="menu-buttons">
+          <button class="btn btn-primary" data-action="start">▶ 开始游戏</button>
+          <button class="btn btn-secondary" data-action="exit">✕ 退出</button>
+        </div>
+        <p class="version">v1.4.0</p>
+      </div>
+    </section>
+
+    <!-- ============ 存档选择界面 ============ -->
+    <section id="screen-select" class="screen">
+      <div class="sky-bg"></div>
+      <header class="screen-header">
+        <button class="btn-back" data-action="back-to-menu">‹ 返回</button>
+        <h2>选择存档</h2>
+        <div class="header-spacer"></div>
+      </header>
+      <div class="slots-grid" id="slotsGrid">
+        <!-- 由 JS 渲染 6 个存档槽 -->
+      </div>
+    </section>
+
+    <!-- ============ 创建存档界面 ============ -->
+    <section id="screen-create" class="screen">
+      <div class="sky-bg"></div>
+      <header class="screen-header">
+        <button class="btn-back" data-action="back-to-select">‹ 返回</button>
+        <h2>创建新存档</h2>
+        <div class="header-spacer"></div>
+      </header>
+      <div class="create-panel">
+        <div class="form-row">
+          <label>选择模式</label>
+          <div class="mode-cards">
+            <div class="mode-card selected" data-mode="single">
+              <div class="mode-icon">👤</div>
+              <div class="mode-info">
+                <h3>单人模式</h3>
+                <p class="mode-desc">独自踏上不冒险之旅</p>
+              </div>
+            </div>
+            <div class="mode-card disabled" data-mode="double">
+              <div class="coming-soon-seal">敬请期待</div>
+              <div class="mode-icon">👥</div>
+              <div class="mode-info">
+                <h3>双人模式</h3>
+                <p class="mode-desc">与朋友一起悠闲探索</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>玩家 1</label>
+          <input type="text" id="charName1" maxlength="12" placeholder="输入角色名（最多 12 字）" autocomplete="off" />
+          <div class="class-cards" id="classCards1">
+            <div class="class-card" data-class="warrior" data-player="1">
+              <div class="class-avatar warrior-avatar">⚔️</div>
+              <div class="class-info">
+                <h3>战士</h3>
+                <p class="class-desc">高血量与防御，近战之王</p>
+                <ul class="class-stats">
+                  <li>❤️ HP <b>200</b></li>
+                  <li>🔵 MP <b>50</b></li>
+                  <li>⚔️ 攻击 <b>18</b></li>
+                  <li>🛡️ 防御 <b>12</b></li>
+                </ul>
+              </div>
+            </div>
+            <div class="class-card disabled" data-class="mage" data-player="1">
+              <div class="coming-soon-seal">敬请期待</div>
+              <div class="class-avatar mage-avatar">🔮</div>
+              <div class="class-info">
+                <h3>法师</h3>
+                <p class="class-desc">强大法力，远程爆发输出</p>
+                <ul class="class-stats">
+                  <li>❤️ HP <b>110</b></li>
+                  <li>🔵 MP <b>160</b></li>
+                  <li>⚔️ 攻击 <b>10</b></li>
+                  <li>🛡️ 防御 <b>6</b></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row" id="player2Row" style="display:none;">
+          <label>玩家 2</label>
+          <input type="text" id="charName2" maxlength="12" placeholder="输入角色名（最多 12 字）" autocomplete="off" />
+          <div class="class-cards" id="classCards2">
+            <div class="class-card" data-class="warrior" data-player="2">
+              <div class="class-avatar warrior-avatar">⚔️</div>
+              <div class="class-info">
+                <h3>战士</h3>
+                <p class="class-desc">高血量与防御，近战之王</p>
+                <ul class="class-stats">
+                  <li>❤️ HP <b>200</b></li>
+                  <li>🔵 MP <b>50</b></li>
+                  <li>⚔️ 攻击 <b>18</b></li>
+                  <li>🛡️ 防御 <b>12</b></li>
+                </ul>
+              </div>
+            </div>
+            <div class="class-card disabled" data-class="mage" data-player="2">
+              <div class="coming-soon-seal">敬请期待</div>
+              <div class="class-avatar mage-avatar">🔮</div>
+              <div class="class-info">
+                <h3>法师</h3>
+                <p class="class-desc">强大法力，远程爆发输出</p>
+                <ul class="class-stats">
+                  <li>❤️ HP <b>110</b></li>
+                  <li>🔵 MP <b>160</b></li>
+                  <li>⚔️ 攻击 <b>10</b></li>
+                  <li>🛡️ 防御 <b>6</b></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" data-action="confirm-create">✓ 创建并进入</button>
+          <button class="btn btn-secondary" data-action="back-to-select">取消</button>
+        </div>
+        <p class="hint" id="createHint"></p>
+      </div>
+    </section>
+
+    <!-- ============ 横版关卡界面（第一关） ============ -->
+    <section id="screen-stage" class="screen">
+      <div id="canvasWrapper">
+        <canvas id="stageCanvas" width="960" height="500"></canvas>
+        <!-- 左上角玩家 HUD（内嵌在游戏画面内） -->
+        <div id="stageHud">
+          <div class="stage-hud-avatar" id="stageHudAvatar">⚔️</div>
+          <div class="stage-hud-info">
+            <div class="stage-hud-level" id="stageHudLevel">Lv.1</div>
+            <div class="stage-hud-bar stage-hud-bar-hp">
+              <div class="stage-hud-bar-fill" id="stageHudHpFill" style="width:100%"></div>
+              <div class="stage-hud-bar-label" id="stageHudHpLabel">100/100</div>
+            </div>
+            <div class="stage-hud-bar stage-hud-bar-mp">
+              <div class="stage-hud-bar-fill" id="stageHudMpFill" style="width:100%"></div>
+              <div class="stage-hud-bar-label" id="stageHudMpLabel">50/50</div>
+            </div>
+            <div class="stage-hud-bar stage-hud-bar-exp">
+              <div class="stage-hud-bar-fill" id="stageHudExpFill" style="width:0%"></div>
+              <div class="stage-hud-bar-label" id="stageHudExpLabel">EXP 0</div>
+            </div>
+          </div>
+          <button class="stage-hud-inventory-btn" data-action="stage-open-inventory" title="背包 (E)">🎒</button>
+          <button class="stage-hud-inventory-btn" data-action="stage-open-skills" title="技能 (Q)">🎯</button>
+        </div>
+        <!-- 关卡内暂停设置浮层（内嵌在游戏画面内） -->
+        <div class="overlay" id="stagePauseOverlay" style="display:none;">
+        <div class="modal modal-settings">
+          <header class="modal-header">
+            <h3>设置</h3>
+            <button class="modal-close" data-action="stage-resume">✕</button>
+          </header>
+          <div class="modal-body">
+            <div class="settings-row">
+              <button class="btn btn-primary" data-action="stage-back-to-map">↩ 回到地图</button>
+            </div>
+            <div class="settings-row">
+              <button class="btn btn-secondary" data-action="stage-resume">继续游戏</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 大地图界面 ============ -->
+    <section id="screen-map" class="screen">
+      <div class="map-bg"></div>
+
+      <!-- 顶部条：左上角设置 + 中间玩家信息 -->
+      <header class="map-header">
+        <button class="map-icon-btn" data-action="open-settings" title="设置">⚙️</button>
+        <div class="map-players-bar" id="mapPlayersBar"><!-- JS 填充 --></div>
+        <div class="header-spacer"></div>
+      </header>
+
+      <!-- 关卡地图区域 -->
+      <main class="map-stage" id="mapStage">
+        <!-- 由 JS 在此画布上绘制路径和关卡节点 -->
+      </main>
+
+      <!-- 底部条：左下角商城 + 角色面板入口 -->
+      <footer class="map-footer">
+        <div class="map-footer-left">
+          <button class="map-icon-btn" data-action="open-shop" title="商城">🛒</button>
+          <button class="map-icon-btn" data-action="open-character" title="角色面板">👤</button>
+          <button class="map-icon-btn" data-action="open-skills" title="技能">🎯</button>
+        </div>
+      </footer>
+
+      <!-- 关卡详情浮层（点击关卡节点后弹出） -->
+      <div class="stage-popup" id="stagePopup" style="display:none;">
+        <div class="stage-popup-content" id="stagePopupContent"><!-- JS 填充 --></div>
+      </div>
+    </section>
+
+    <!-- ============ 战斗界面 ============ -->
+    <section id="screen-battle" class="screen">
+      <div class="battle-bg"></div>
+      <header class="battle-header">
+        <button class="btn-back" data-action="flee-battle">‹ 逃跑</button>
+        <h2 id="battleTitle">战斗</h2>
+        <div class="header-spacer"></div>
+      </header>
+      <main class="battle-stage">
+        <div class="battle-players" id="battlePlayers"><!-- JS 填充 --></div>
+        <div class="battle-vs">⚔️</div>
+        <div class="battle-enemy" id="battleEnemy"><!-- JS 填充 --></div>
+      </main>
+      <footer class="battle-log" id="battleLog"><!-- JS 战斗日志 --></footer>
+      <div class="battle-actions" id="battleActions"><!-- JS 行动按钮 --></div>
+    </section>
+
+    <!-- ============ 角色面板弹层 ============ -->
+    <div class="overlay" id="overlay-character" style="display:none;">
+      <div class="modal modal-character">
+        <header class="modal-header">
+          <h3>角色面板</h3>
+          <button class="modal-close" data-action="close-character">✕</button>
+        </header>
+        <div class="modal-body character-body">
+          <!-- 玩家切换 -->
+          <div class="char-tabs" id="charTabs"><!-- JS 填充 --></div>
+          <div class="char-content">
+            <!-- 左半：装备槽位 -->
+            <div class="char-equipment">
+              <h4>装备</h4>
+              <div class="equip-slots">
+                <div class="equip-slot" data-slot="weapon"><span class="es-icon">⚔️</span><span class="es-label">武器</span><span class="es-item" id="equip-weapon">—</span></div>
+                <div class="equip-slot" data-slot="armor"><span class="es-icon">🛡️</span><span class="es-label">盔甲</span><span class="es-item" id="equip-armor">—</span></div>
+                <div class="equip-slot" data-slot="helmet"><span class="es-icon">⛑️</span><span class="es-label">头盔</span><span class="es-item" id="equip-helmet">—</span></div>
+                <div class="equip-slot" data-slot="accessory"><span class="es-icon">📿</span><span class="es-label">法宝</span><span class="es-item" id="equip-accessory">—</span></div>
+              </div>
+              <h4 style="margin-top:14px;">属性</h4>
+              <div class="char-stats" id="charStats"><!-- JS 填充 --></div>
+            </div>
+            <!-- 右半：背包 -->
+            <div class="char-inventory">
+              <div class="inv-tabs">
+                <button class="inv-tab active" data-inv-tab="equipment">装备</button>
+                <button class="inv-tab" data-inv-tab="materials">物品</button>
+              </div>
+              <div class="inv-grid" id="invGrid"><!-- JS 填充 --></div>
+              <div class="inv-bottom" id="invBottom"><!-- JS 填充：分页控制+模式切换+提示+水晶 --></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 商城弹层 ============ -->
+    <div class="overlay" id="overlay-shop" style="display:none;">
+      <div class="modal modal-shop">
+        <header class="modal-header">
+          <h3>🛒 商城</h3>
+          <div class="shop-header-crystals" id="shopCrystals">💎 0</div>
+          <button class="modal-close" data-action="close-shop">✕</button>
+        </header>
+        <div class="modal-body">
+          <div class="shop-grid" id="shopGrid"><!-- JS 填充 --></div>
+          <p class="shop-tip" id="shopTip"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ v35 技能界面弹层 ============ -->
+    <div class="overlay" id="overlay-skills" style="display:none;">
+      <div class="modal modal-skills">
+        <header class="modal-header">
+          <h3>🎯 技能学习</h3>
+          <span class="sp-badge" id="skillModalSp">💎 0</span>
+          <button class="modal-close" data-action="close-skills">✕</button>
+        </header>
+        <div class="modal-body skills-body">
+          <div class="skill-player-info" id="skillPlayerInfo"><!-- JS 填充 --></div>
+          <div class="skill-tabs">
+            <button class="skill-tab active" data-skill-tab="active">⚔️ 技能</button>
+            <button class="skill-tab" data-skill-tab="inner">📖 心法</button>
+          </div>
+          <div class="skill-list" id="skillModalList"><!-- JS 填充 --></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 改名卡弹层 ============ -->
+    <div class="overlay" id="overlay-rename" style="display:none;">
+      <div class="modal modal-rename">
+        <header class="modal-header">
+          <h3>🔖 使用改名卡</h3>
+        </header>
+        <div class="modal-body">
+          <p class="rename-tip">请输入新的角色名称（1-12字）：</p>
+          <input type="text" id="renameInput" class="rename-input" maxlength="12" placeholder="输入新名字" />
+          <p class="rename-error" id="renameError"></p>
+          <div class="rename-actions">
+            <button class="btn btn-secondary" data-action="rename-cancel">取消</button>
+            <button class="btn btn-primary" data-action="rename-confirm">确认改名</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 设置弹层 ============ -->
+    <div class="overlay" id="overlay-settings" style="display:none;">
+      <div class="modal modal-settings">
+        <header class="modal-header">
+          <h3>设置</h3>
+          <button class="modal-close" data-action="close-settings">✕</button>
+        </header>
+        <div class="modal-body">
+          <div class="settings-row">
+            <button class="btn btn-secondary" data-action="back-to-select-from-settings">💾 保存并返回存档选择</button>
+          </div>
+          <div class="settings-row">
+            <button class="btn btn-secondary" data-action="back-to-menu-from-settings">🏠 返回主菜单</button>
+          </div>
+          <div class="settings-row">
+            <button class="btn btn-secondary" data-action="exit-from-settings">✕ 退出游戏</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+node_modules/
+release/
+dist/
+*.bak-*
+*.zip
+*.log
+.npmrc
+Snipaste_*.png
+.DS_Store
+Thumbs.db
