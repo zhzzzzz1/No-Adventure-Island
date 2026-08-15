@@ -53,7 +53,7 @@ const MODE_INFO = {
 const STAGES = [
   { id: 1, name: '森林边缘',   xPct: 12, yPct: 78, icon: '🌲', terrain: 'forest',  recommend: 1,  monster: { name: '森林史莱姆', hp: 80,  atk: 12, def: 3, exp: 20, crystals: 30 } },
   { id: 2, name: '幽暗洞窟',   xPct: 28, yPct: 55, icon: '🕳️', terrain: 'cave',    recommend: 3,  monster: { name: '蝙蝠群',     hp: 160, atk: 18, def: 5, exp: 40, crystals: 60 } },
-  { id: 3, name: '风暴峡谷',   xPct: 45, yPct: 72, icon: '⚡', terrain: 'canyon',  recommend: 7,  monster: { name: '风暴龙王',   hp: 4000, atk: 230, def: 35, exp: 400, crystals: 120 } },
+  { id: 3, name: '风暴峡谷',   xPct: 45, yPct: 72, icon: '⚡', terrain: 'canyon',  recommend: 7,  monster: { name: '风暴祖巫',   hp: 4000, atk: 230, def: 35, exp: 400, crystals: 120 } },
   { id: 4, name: '龙脊山脉',   xPct: 58, yPct: 35, icon: '🐉', terrain: 'mountain',recommend: 8,  monster: { name: '幼龙',       hp: 500, atk: 40, def: 15, exp: 150, crystals: 240 } },
   { id: 5, name: '神秘湖畔',   xPct: 75, yPct: 65, icon: '💧', terrain: 'lake',    recommend: 11, monster: { name: '水妖',       hp: 680, atk: 48, def: 18, exp: 240, crystals: 380 } },
   { id: 6, name: '魔王殿',     xPct: 88, yPct: 22, icon: '👹', terrain: 'castle',  recommend: 15, monster: { name: '魔王',       hp: 1200, atk: 70, def: 25, exp: 500, crystals: 900 } }
@@ -150,7 +150,7 @@ const STAGE3_DROP_ITEMS = {
   storm_element: { name: '风暴结晶', icon: '💎' }
 };
 
-// v63: 第三关 BOSS 风暴龙王 30% 掉落"风暴铠甲"（防具，精品蓝色品质）
+// v63: 第三关 BOSS 风暴祖巫 30% 掉落"风暴铠甲"（防具，精品蓝色品质）
 // 属性：防御 24~40，HP 90~140
 const STAGE3_BOSS_ARMOR = {
   slot: 'armor', name: '风暴铠甲', icon: '🛡️',
@@ -2749,7 +2749,7 @@ function initStage3() {
   stage1State.stageWidth = 8000;   // 第三关最长
   stage1State.groundY = 420;
 
-  // 5 大波，非BOSS波各 2 小波；小怪 HP 650~700, atk 85~90；BOSS 风暴龙王 HP 4000, atk 230
+  // 5 大波，非BOSS波各 2 小波；小怪 HP 650~700, atk 85~90；BOSS 风暴祖巫 HP 4000, atk 230
   stage1State.waves = [
     { triggerX: 1000, spawned:false, cleared:false, currentSubWave:0,
       subWaves:[
@@ -2972,7 +2972,7 @@ function grantKillReward(e) {
   if (isStage3) {
     // 第三关掉落
     if (e.type === 'storm_dragon') {
-      // v63: BOSS 风暴龙王 - 30% 概率掉落"风暴铠甲"（精品蓝色防具）
+      // v63: BOSS 风暴祖巫 - 30% 概率掉落"风暴铠甲"（精品蓝色防具）
       if (Math.random() < 0.3) {
         dropItem = rollStormArmor();
       }
@@ -3267,11 +3267,15 @@ function getCurrentBarrierX() {
 }
 
 // v70: 左界限（第3关 BOSS 居中时 = BOSS 中心 - 半个屏幕宽，即屏幕左边缘；其余关卡为 0）
+// v71: 修复——迭代逻辑与 getCurrentBarrierX 一致，只匹配第一个未清除的波
 function getCurrentBarrierLeftX() {
   for (let i = 0; i < stage1State.waves.length; i++) {
     const w = stage1State.waves[i];
-    if (!w.cleared && w.isBoss && w.enemies && w.enemies[0]) {
-      return w.enemies[0].x + w.enemies[0].w / 2 - 480;
+    if (!w.cleared) {
+      if (w.isBoss && w.enemies && w.enemies[0]) {
+        return w.enemies[0].x + w.enemies[0].w / 2 - 480;
+      }
+      return 0;
     }
   }
   return 0;
@@ -6890,7 +6894,7 @@ function renderStage() {
       ctx.fill();
       var zgPh = e.phase || 0;
       var bodyTop = by + e.h * 0.18;
-      // v68: 风暴龙王前摇 — 身体散发对应攻击色的蓄力电光 + 头顶醒目警示
+      // v68: 风暴祖巫前摇 — 身体散发对应攻击色的蓄力电光 + 头顶醒目警示
       //       详细蓄力进度条/名称/倒计时统一绘制在屏幕顶部 HUD（见 renderStage 末尾，避开血条）
       if (e.bossState === 'storm_windup' || e.bossState === 'spike_windup' || e.bossState === 'breath_windup') {
         var wTotal = e.bossState === 'storm_windup' ? 40 : 24;
@@ -7254,7 +7258,7 @@ function renderStage() {
   // v41: BOSS 大血条（屏幕中央上方）
   // v54: 同时支持 boss_slime 和 bat_king
   const bossEnemy = stage1State.enemies.find(function(e) { return (e.type === 'boss_slime' || e.type === 'bat_king' || e.type === 'storm_dragon') && e.hp > 0; });
-  var bossName = bossEnemy ? (bossEnemy.type === 'storm_dragon' ? '风暴龙王' : (bossEnemy.type === 'bat_king' ? '蝙蝠王' : '巨史莱姆')) : '';
+  var bossName = bossEnemy ? (bossEnemy.type === 'storm_dragon' ? '风暴祖巫' : (bossEnemy.type === 'bat_king' ? '蝙蝠王' : '巨史莱姆')) : '';
   if (bossEnemy) {
     const barW = 460;                    // 大血条宽度
     const barH = 26;                     // 大血条高度（更大更醒目）

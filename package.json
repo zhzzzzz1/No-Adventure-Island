@@ -1,6 +1,6 @@
 {
   "name": "bu-maoxian-de-dao",
-  "version": "1.4.5",
+  "version": "1.4.6",
   "description": "不冒险的岛 - 冒险岛风格小游戏",
   "main": "main.js",
   "scripts": {
@@ -18,7 +18,7 @@
     "appId": "com.bumaoxiandao.game",
     "productName": "不冒险的岛",
     "directories": {
-      "output": "D:\\\\project\\\\v1.4.5"
+      "output": "D:\\project\\v1.4.6"
     },
     "files": [
       "main.js",
